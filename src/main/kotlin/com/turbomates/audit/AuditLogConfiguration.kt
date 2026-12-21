@@ -48,6 +48,12 @@ class AuditLogConfiguration {
     var principal: (io.ktor.server.application.ApplicationCall) -> AuditLogPrincipal? = { null }
 
     /**
+     * Whether to audit only the requests for which [principal] returns a value.
+     * Applies to routes marked with `audit()` too. The body of a skipped request is not read.
+     */
+    var requirePrincipal: Boolean = false
+
+    /**
      * Function to extract application-specific metadata from the call.
      * Called while the call is being responded to, so the principal and call attributes are available.
      */

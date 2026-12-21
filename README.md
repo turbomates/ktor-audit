@@ -228,6 +228,7 @@ data class AuditLogPrincipal(
 | `excludedHeaders` | `Set<String>` | `setOf("authorization", "cookie", "set-cookie")` | Headers to exclude from logging |
 | `excludedPaths` | `Set<String>` | `setOf("/health", "/metrics")` | Paths to exclude from audit logging |
 | `principal` | `(ApplicationCall) -> AuditLogPrincipal?` | `{ null }` | Function to extract principal information from authenticated requests |
+| `requirePrincipal` | `Boolean` | `false` | Audit only the requests for which `principal` returns a value, routes marked with `audit()` included. The body of a skipped request is not read |
 | `metadata` | `(ApplicationCall) -> Map<String, String>` | `{ emptyMap() }` | Function to attach application-specific facts to the entry, e.g. on whose behalf an impersonated request was made |
 | `shouldAudit` | `(String, String) -> Boolean` | Excludes paths in `excludedPaths` | Custom function to determine if request should be audited |
 | `headerFilter` | `(Map<String, List<String>>) -> Map<String, List<String>>` | Filters based on `excludedHeaders` | Custom header filtering function |
@@ -350,6 +351,8 @@ install(AuditLog) {
 ### Anonymous Request Handling
 
 When the principal callback returns `null`, the audit log entry will have `principal = null`, indicating an anonymous or unauthenticated request. This is useful for tracking public API usage or failed authentication attempts.
+
+Set `requirePrincipal = true` to skip such requests instead. They are dropped before the request body is read, so traffic nobody audits (public endpoints, provider callbacks) costs nothing.
 
 ## Authentication Integration
 

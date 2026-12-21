@@ -11,6 +11,7 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.server.testing.*
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.delay
 import kotlin.test.*
 import kotlin.time.Clock
@@ -418,6 +419,74 @@ class AuditLogPluginTest {
         val entry = entries.first()
         assertEquals("POST", entry.method)
         assertNull(entry.requestBody)
+    }
+
+    @Test
+    fun testRequirePrincipalSkipsAnonymousRequestsWithoutReadingTheBody() = testApplication {
+        val storage = InMemoryAuditLogStorage()
+        val receives = AtomicInteger()
+
+        application {
+            install(DoubleReceive) { cacheRawRequest = true }
+            receivePipeline.intercept(ApplicationReceivePipeline.Before) { receives.incrementAndGet() }
+            install(AuditLog) {
+                this.storage = storage
+                requirePrincipal = true
+            }
+
+            routing {
+                post("/callback") {
+                    call.respond("OK")
+                }
+                audit("marked") {
+                    post("/marked") {
+                        call.respond("OK")
+                    }
+                }
+            }
+        }
+
+        client.post("/callback") { setBody("body") }
+        client.post("/marked") { setBody("body") }
+
+        delay(100)
+
+        assertEquals(0, storage.getAllEntries().size)
+        assertEquals(0, receives.get())
+    }
+
+    @Test
+    fun testRequirePrincipalKeepsAuthenticatedRequests() = testApplication {
+        val storage = InMemoryAuditLogStorage()
+
+        application {
+            install(DoubleReceive) { cacheRawRequest = true }
+            install(AuditLog) {
+                this.storage = storage
+                requirePrincipal = true
+                principal = { call ->
+                    call.request.headers["X-Admin"]?.let { AuditLogPrincipal(it, "Admin") }
+                }
+            }
+
+            routing {
+                post("/users") {
+                    call.respond("Received: ${call.receiveText()}")
+                }
+            }
+        }
+
+        client.post("/users") { setBody("anonymous") }
+        client.post("/users") {
+            header("X-Admin", "admin-1")
+            setBody("by admin")
+        }
+
+        delay(100)
+
+        val entry = storage.getAllEntries().single()
+        assertEquals("admin-1", entry.principal?.id)
+        assertEquals("by admin", entry.requestBody)
     }
 
     @OptIn(ExperimentalTime::class)
