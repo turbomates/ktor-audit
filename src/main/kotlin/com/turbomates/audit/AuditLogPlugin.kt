@@ -95,6 +95,11 @@ val AuditLog = createApplicationPlugin(
             return@onCallRespond
         }
 
+        val principal = config.principal(call)
+        if (principal == null && config.requirePrincipal) {
+            return@onCallRespond
+        }
+
         val timestamp = Clock.System.now()
         val queryParameters = if (config.includeQueryParameters) {
             request.queryParameters.toParametersMap()
@@ -119,7 +124,7 @@ val AuditLog = createApplicationPlugin(
                     })
         }
         val auditEntry = AuditLogEntry(
-            principal = config.principal(call),
+            principal = principal,
             timestamp = timestamp,
             method = method,
             path = path,
